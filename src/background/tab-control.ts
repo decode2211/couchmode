@@ -1,4 +1,9 @@
-import { IDLE_STATE, type ContentRequest, type ContentResponse } from '../shared/messages';
+import {
+  IDLE_STATE,
+  needsContentScript,
+  type ContentRequest,
+  type ContentResponse,
+} from '../shared/messages';
 
 async function trySend(
   tabId: number,
@@ -14,16 +19,14 @@ async function trySend(
 
 /**
  * Delivers a request to the tab's content script, injecting it first if it is
- * not there yet. Reset and state requests never inject: with no script there is
- * nothing to reset and nothing to report.
+ * not there yet. Requests that need no script (see needsContentScript) never
+ * inject: with no script there is nothing to reset and nothing to report.
  */
 export async function sendToTab(tabId: number, request: ContentRequest): Promise<ContentResponse> {
   const first = await trySend(tabId, request);
   if (first) return first;
 
-  if (request.type === 'cm/reset' || request.type === 'cm/state') {
-    return { ok: true, state: IDLE_STATE };
-  }
+  if (!needsContentScript(request)) return { ok: true, state: IDLE_STATE };
 
   try {
     await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });

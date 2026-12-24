@@ -1,3 +1,5 @@
+import { normalizeAngle } from '../core/angle';
+
 /** Messages between the popup, the service worker and the content script. */
 
 export interface VideoInfo {
@@ -33,6 +35,23 @@ export interface ForwardRequest {
   type: 'cm/forward';
   tabId: number;
   request: ContentRequest;
+}
+
+/**
+ * True if delivering this request needs the content script to be in the page.
+ * Resetting, reading state, and rotating to 0 degrees (which is a reset) must
+ * work, and never inject anything, on pages where the script was never added.
+ */
+export function needsContentScript(request: ContentRequest): boolean {
+  switch (request.type) {
+    case 'cm/reset':
+    case 'cm/state':
+      return false;
+    case 'cm/apply':
+      return normalizeAngle(request.angle) !== 0;
+    case 'cm/select':
+      return true;
+  }
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
