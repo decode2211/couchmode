@@ -149,3 +149,175 @@ test.describe('popup: messaging failures', () => {
     await expect(status(popup)).toContainText('did not get a reply');
   });
 });
+
+/** The rotation of #player in degrees (0-360), or null if it is not rotated. */
+async function playerAngle(page: Page): Promise<number | null> {
+  const m = await playerMatrix(page);
+  if (!m) return null;
+  const deg = (Math.atan2(m[1], m[0]) * 180) / Math.PI;
+  return Math.round(((deg % 360) + 360) % 360);
+}
+
+const slider = (popup: Page) => popup.locator('#angle');
+
+test.describe('popup: angle slider', () => {
+  test('is a 0 to 360 range with a readout', async ({ context, extPage, extensionId }) => {
+    await openPlayingPage(context);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+    await expect(slider(popup)).toHaveAttribute('min', '0');
+    await expect(slider(popup)).toHaveAttribute('max', '360');
+    await expect(slider(popup)).toHaveAccessibleName('Custom angle');
+    await expect(popup.locator('#angle-out')).toHaveText('0°');
+  });
+
+  test('snaps to 90 within 5 degrees and rotates the page', async ({
+    context,
+    extPage,
+    extensionId,
+  }) => {
+    const page = await openPlayingPage(context);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+
+    await slider(popup).fill('87');
+    await expect(slider(popup)).toHaveValue('90');
+    await expect(popup.locator('#angle-out')).toHaveText('90°');
+    await expect(angleButton(popup, 90)).toHaveAttribute('aria-pressed', 'true');
+    await expect(status(popup)).toHaveText('Rotated to 90°.');
+    expect(await playerAngle(page)).toBe(90);
+  });
+
+  test('snaps at exactly 5 degrees and not beyond', async ({ context, extPage, extensionId }) => {
+    await openPlayingPage(context);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+    const cases: Array<[string, string]> = [
+      ['95', '90'],
+      ['96', '96'],
+      ['85', '90'],
+      ['84', '84'],
+      ['5', '0'],
+      ['6', '6'],
+      ['175', '180'],
+      ['185', '180'],
+      ['265', '270'],
+      ['275', '270'],
+      ['355', '360'],
+      ['354', '354'],
+    ];
+    for (const [input, expected] of cases) {
+      await slider(popup).fill(input);
+      await expect(slider(popup), `${input} -> ${expected}`).toHaveValue(expected);
+    }
+  });
+
+  test('leaves in-between angles as chosen', async ({ context, extPage, extensionId }) => {
+    const page = await openPlayingPage(context);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+    await slider(popup).fill('50');
+    await expect(slider(popup)).toHaveValue('50');
+    await expect(popup.locator('#current')).toHaveText('50°');
+    for (const angle of [0, 90, 270]) {
+      await expect(angleButton(popup, angle)).toHaveAttribute('aria-pressed', 'false');
+    }
+    expect(await playerAngle(page)).toBe(50);
+  });
+
+  test('snapping to 360 restores the page and keeps the slider at 360', async ({
+    context,
+    extPage,
+    extensionId,
+  }) => {
+    const page = await openPlayingPage(context);
+    const html = () => page.evaluate(() => document.documentElement.outerHTML);
+    const before = await html();
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+
+    await slider(popup).fill('120');
+    await expect(popup.locator('#current')).toHaveText('120°');
+    await slider(popup).fill('357');
+    await expect(slider(popup)).toHaveValue('360');
+    await expect(popup.locator('#angle-out')).toHaveText('360°');
+    await expect(angleButton(popup, 0)).toHaveAttribute('aria-pressed', 'true');
+    await expect(status(popup)).toHaveText('Back to normal.');
+    expect(await html()).toBe(before);
+  });
+
+  test('moves with the buttons and shows the page angle when opened', async ({
+    context,
+    extPage,
+    extensionId,
+  }) => {
+    await openPlayingPage(context);
+    await sendToTestTab(extPage, { type: 'cm/apply', angle: 180 });
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+    await expect(slider(popup)).toHaveValue('180');
+    await expect(popup.locator('#angle-out')).toHaveText('180°');
+
+    await angleButton(popup, 270).click();
+    await expect(slider(popup)).toHaveValue('270');
+  });
+
+  test('keyboard steps move 1 degree and can pass a snap point', async ({
+    context,
+    extPage,
+    extensionId,
+  }) => {
+    const page = await openPlayingPage(context);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+    await angleButton(popup, 90).click();
+    await expect(slider(popup)).toHaveValue('90');
+
+    await slider(popup).focus();
+    await popup.keyboard.press('ArrowRight');
+    await expect(slider(popup)).toHaveValue('91'); // not pulled back to 90
+    await expect(popup.locator('#current')).toHaveText('91°');
+    expect(await playerAngle(page)).toBe(91);
+
+    await popup.keyboard.press('ArrowLeft');
+    await popup.keyboard.press('ArrowLeft');
+    await expect(slider(popup)).toHaveValue('89');
+    await expect(popup.locator('#current')).toHaveText('89°');
+  });
+
+  test('Page Up/Down move 15 degrees, Home and End jump to the ends', async ({
+    context,
+    extPage,
+    extensionId,
+  }) => {
+    const page = await openPlayingPage(context);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+    await slider(popup).focus();
+
+    await popup.keyboard.press('PageUp');
+    await expect(slider(popup)).toHaveValue('15');
+    expect(await playerAngle(page)).toBe(15);
+    await popup.keyboard.press('PageDown');
+    await expect(slider(popup)).toHaveValue('0');
+    await popup.keyboard.press('End');
+    await expect(slider(popup)).toHaveValue('360');
+    await popup.keyboard.press('ArrowRight');
+    await expect(slider(popup)).toHaveValue('360');
+    await popup.keyboard.press('Home');
+    await expect(slider(popup)).toHaveValue('0');
+  });
+
+  test('goes back to the real angle if the page cannot be rotated', async ({
+    context,
+    extPage,
+    extensionId,
+  }) => {
+    await openPlayingPage(context);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+    await popup.evaluate(() => {
+      chrome.runtime.sendMessage = () =>
+        Promise.reject(new Error('Extension context invalidated.'));
+    });
+    await slider(popup).fill('120');
+    await expect(status(popup)).toContainText('reloaded');
+    await expect(slider(popup)).toHaveValue('0');
+    await expect(popup.locator('#angle-out')).toHaveText('0°');
+  });
+
+  test('is disabled where the extension cannot run', async ({ extPage }) => {
+    await expect(slider(extPage)).toBeDisabled();
+  });
+});

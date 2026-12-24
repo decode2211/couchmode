@@ -32,6 +32,34 @@
         </div>
       </section>
 
+      <section class="custom" aria-labelledby="angle-label">
+        <div class="row">
+          <label id="angle-label" class="label" for="angle">Custom angle</label>
+          <output id="angle-out" class="readout" for="angle" aria-live="off">0°</output>
+        </div>
+        <input
+          id="angle"
+          type="range"
+          min="0"
+          max="360"
+          step="1"
+          value="0"
+          list="angle-ticks"
+          aria-describedby="angle-hint"
+        />
+        <datalist id="angle-ticks">
+          <option value="0"></option>
+          <option value="90"></option>
+          <option value="180"></option>
+          <option value="270"></option>
+          <option value="360"></option>
+        </datalist>
+        <p id="angle-hint" class="hint">
+          Snaps to 0°, 90°, 180°, 270° and 360° when you are within 5°. With the keyboard, arrow
+          keys move 1° and Page Up or Page Down move 15°.
+        </p>
+      </section>
+
       <p id="status" class="status" role="status"></p>
     </main>
     <script type="module" src="./popup.ts"></script>
