@@ -11,7 +11,10 @@ body {
   width: 320px;
   background: var(--bg);
   color: var(--fg);
-  font: 14px/1.4 system-ui, 'Segoe UI', sans-serif;
+  font:
+    14px/1.4 system-ui,
+    'Segoe UI',
+    sans-serif;
 }
 
 main {

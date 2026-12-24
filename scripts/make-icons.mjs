@@ -71,7 +71,8 @@ function inTriangle(x, y) {
     [-0.17, 0.25],
     [0.27, 0],
   ];
-  const sign = (p1, p2, p3) => (p1[0] - p3[0]) * (p2[1] - p3[1]) - (p2[0] - p3[0]) * (p1[1] - p3[1]);
+  const sign = (p1, p2, p3) =>
+    (p1[0] - p3[0]) * (p2[1] - p3[1]) - (p2[0] - p3[0]) * (p1[1] - p3[1]);
   const p = [ux, uy];
   const d1 = sign(p, pts[0], pts[1]);
   const d2 = sign(p, pts[1], pts[2]);
