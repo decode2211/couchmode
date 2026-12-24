@@ -64,6 +64,12 @@ export class StyleRecorder {
       else el.style.setProperty(prop, original.value, original.priority);
     }
 
+    // Chrome quirk: once inline style has been changed through the CSSOM, the style
+    // attribute is serialised lazily, and removeAttribute('style') does nothing until it
+    // has been read (hasAttribute stays true and it reads back as ""). Reading it once
+    // forces the sync, so the removal below really removes it.
+    void el.getAttribute('style');
+
     // If the element's style is now equivalent to the original, put back the
     // original attribute text byte for byte (or remove the attribute).
     if (record.attrBefore === null) {

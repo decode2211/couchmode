@@ -136,6 +136,37 @@ test.describe('restoring the page', () => {
     ).toBe(false);
   });
 
+  test('restores the exact inline style text even when nothing read it between apply and reset', async ({
+    context,
+    extPage,
+  }) => {
+    const page = await openPlayingPage(context);
+    const original = await playerStyleAttr(page);
+
+    await sendToTestTab(extPage, { type: 'cm/apply', angle: 270 });
+    await sendToTestTab(extPage, { type: 'cm/reset' });
+
+    expect(await playerStyleAttr(page)).toBe(original);
+  });
+
+  test('removes the style attribute even when nothing read it between apply and reset', async ({
+    context,
+    extPage,
+  }) => {
+    // Chrome quirk: after an inline style is changed through the CSSOM, removeAttribute('style')
+    // is a no-op until the attribute has been read once. Reading it between apply and reset
+    // (as other tests do) hides that, so this test deliberately does not.
+    const page = await openPlayingPage(context, `${TEST_PAGE}?bare`);
+    expect(await playerStyleAttr(page)).toBeNull();
+
+    await sendToTestTab(extPage, { type: 'cm/apply', angle: 90 });
+    await sendToTestTab(extPage, { type: 'cm/reset' });
+
+    expect(
+      await page.evaluate(() => document.getElementById('player')?.hasAttribute('style')),
+    ).toBe(false);
+  });
+
   test('leaves no styles, attributes or elements behind', async ({ context, extPage }) => {
     const page = await openPlayingPage(context);
     const snapshot = () => page.evaluate(() => document.documentElement.outerHTML);
