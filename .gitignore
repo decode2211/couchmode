@@ -11,3 +11,4 @@ Thumbs.db
 .env
 .env.*
 .claude/settings.local.json
+dist-e2e/

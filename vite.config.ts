@@ -12,7 +12,7 @@ import { resolve } from 'node:path';
  *  - background: single ES module service worker, no chunks.
  */
 const target = process.env.COUCHMODE_TARGET ?? 'popup';
-const outDir = resolve(import.meta.dirname, 'dist');
+const outDir = resolve(import.meta.dirname, process.env.COUCHMODE_OUT ?? 'dist');
 
 const lib = (entry: string, format: 'iife' | 'es', fileName: string): UserConfig => ({
   publicDir: false,
