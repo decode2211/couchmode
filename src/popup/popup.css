@@ -1,0 +1,30 @@
+:root {
+  color-scheme: dark;
+  --bg: #12141a;
+  --fg: #e8eaf0;
+  --muted: #8b90a0;
+  --accent: #6ee7c8;
+}
+
+body {
+  margin: 0;
+  width: 320px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.4 system-ui, 'Segoe UI', sans-serif;
+}
+
+main {
+  padding: 16px;
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  color: var(--accent);
+}
+
+.muted {
+  margin: 0;
+  color: var(--muted);
+}
