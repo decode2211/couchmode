@@ -1,6 +1,14 @@
 import type { Page } from '@playwright/test';
 import { fitScale } from '../../src/core/fit';
-import { expect, openPlayingPage, openPopupFor, sendToTestTab, test, testTabId } from './extension';
+import {
+  expect,
+  openPlayingPage,
+  openPopupFor,
+  sendToTestTab,
+  test,
+  testTabId,
+  TWO_VIDEOS_PAGE,
+} from './extension';
 
 const SIZE = { width: 640, height: 360 };
 
@@ -319,5 +327,79 @@ test.describe('popup: angle slider', () => {
 
   test('is disabled where the extension cannot run', async ({ extPage }) => {
     await expect(slider(extPage)).toBeDisabled();
+  });
+});
+
+const chooser = (popup: Page) => popup.locator('#video');
+const transformOf = (page: Page, selector: string) =>
+  page.evaluate(
+    (sel) => getComputedStyle(document.querySelector(sel) as HTMLElement).transform,
+    selector,
+  );
+
+test.describe('popup: video chooser', () => {
+  test('is hidden when the page has a single video', async ({ context, extPage, extensionId }) => {
+    await openPlayingPage(context);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+    await expect(popup.locator('#video-section')).toBeHidden();
+  });
+
+  test('lists every video and preselects the largest playing one', async ({
+    context,
+    extPage,
+    extensionId,
+  }) => {
+    await openPlayingPage(context, TWO_VIDEOS_PAGE);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+
+    await expect(popup.locator('#video-section')).toBeVisible();
+    await expect(chooser(popup)).toHaveAccessibleName('Video');
+    const options = await chooser(popup).locator('option').allTextContents();
+    expect(options).toEqual(['Video 1: 320×180, playing', 'Video 2: 480×270, playing']);
+    await expect(chooser(popup)).toHaveValue('1');
+  });
+
+  test('rotates the video you picked, not the largest one', async ({
+    context,
+    extPage,
+    extensionId,
+  }) => {
+    const page = await openPlayingPage(context, TWO_VIDEOS_PAGE);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+
+    await chooser(popup).selectOption('0');
+    await expect(status(popup)).toHaveText('Using video 1.');
+    await angleButton(popup, 90).click();
+    await expect(status(popup)).toHaveText('Rotated to 90°.');
+
+    expect(await transformOf(page, '#p1')).not.toBe('none');
+    expect(await transformOf(page, '#p2')).toBe('none');
+  });
+
+  test('switching video while rotated moves the rotation and restores the other', async ({
+    context,
+    extPage,
+    extensionId,
+  }) => {
+    const page = await openPlayingPage(context, TWO_VIDEOS_PAGE);
+    const styleOf = (sel: string) =>
+      page.evaluate((s) => document.querySelector(s)?.getAttribute('style') ?? null, sel);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+
+    await angleButton(popup, 270).click(); // defaults to the larger one, #p2
+    await expect(status(popup)).toHaveText('Rotated to 270°.');
+    expect(await transformOf(page, '#p2')).not.toBe('none');
+    expect(await transformOf(page, '#p1')).toBe('none');
+
+    await chooser(popup).selectOption('0');
+    await expect(status(popup)).toHaveText('Using video 1.');
+    expect(await transformOf(page, '#p1')).not.toBe('none');
+    expect(await transformOf(page, '#p2')).toBe('none');
+    expect(await styleOf('#p2')).toBeNull(); // restored exactly: no style attribute left
+    await expect(angleButton(popup, 270)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('is disabled where the extension cannot run', async ({ extPage }) => {
+    await expect(chooser(extPage)).toBeDisabled();
   });
 });

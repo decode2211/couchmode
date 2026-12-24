@@ -1,5 +1,5 @@
 // Shared by the test pages. A live canvas stream stands in for a media file: it gives a
-// real playing <video id="video"> with real dimensions (640x360) and no binary to commit.
+// real playing <video> with real dimensions (640x360) and no binary to commit.
 (() => {
   const canvas = document.createElement('canvas');
   canvas.width = 640;
@@ -15,7 +15,9 @@
     ctx.fillText('TOP', 24, 80);
     ctx.fillRect((frame * 4) % 600, 300, 40, 40);
   }, 33);
-  const video = document.getElementById('video');
-  video.srcObject = canvas.captureStream(30);
-  video.play();
+  const stream = canvas.captureStream(30);
+  for (const video of document.querySelectorAll('video')) {
+    video.srcObject = stream;
+    video.play();
+  }
 })();

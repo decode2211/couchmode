@@ -70,6 +70,8 @@ export class RotationController {
         index,
         width: el.videoWidth,
         height: el.videoHeight,
+        shownWidth: el.offsetWidth,
+        shownHeight: el.offsetHeight,
         playing: entry.playing,
         selected: el === current,
       };

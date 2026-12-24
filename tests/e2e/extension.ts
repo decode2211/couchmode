@@ -9,6 +9,7 @@ const extensionPath = resolve('dist-e2e');
 
 export const TEST_PAGE = 'http://127.0.0.1:4173/test-page.html';
 export const YT_LIKE_PAGE = 'http://127.0.0.1:4173/yt-like.html';
+export const TWO_VIDEOS_PAGE = 'http://127.0.0.1:4173/two-videos.html';
 
 interface Fixtures {
   context: BrowserContext;

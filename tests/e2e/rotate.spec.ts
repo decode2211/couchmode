@@ -72,7 +72,15 @@ test.describe('rotation', () => {
     if (!response.ok) throw new Error(response.error);
     expect(response.state).toMatchObject({ angle: 90, active: true });
     expect(response.state.videos).toEqual([
-      { index: 0, width: 640, height: 360, playing: true, selected: true },
+      {
+        index: 0,
+        width: 640,
+        height: 360,
+        shownWidth: 640,
+        shownHeight: 360,
+        playing: true,
+        selected: true,
+      },
     ]);
   });
 });

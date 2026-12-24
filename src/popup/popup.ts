@@ -1,6 +1,6 @@
 import { normalizeAngle } from '../core/angle';
 import { snapAngle } from '../core/snap';
-import { IDLE_STATE, type ContentState } from '../shared/messages';
+import { IDLE_STATE, type ContentState, type VideoInfo } from '../shared/messages';
 import { send } from './api';
 import { keyboardAngle } from './slider-keys';
 
@@ -14,6 +14,8 @@ const current = byId('current');
 const statusLine = byId('status');
 const slider = byId<HTMLInputElement>('angle');
 const sliderReadout = byId('angle-out');
+const videoSection = byId('video-section');
+const videoSelect = byId<HTMLSelectElement>('video');
 const angleButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-angle]'));
 
 /** The last state the page confirmed. The controls snap back to it if a request fails. */
@@ -27,6 +29,7 @@ function show(text: string, isError = false): void {
 function setEnabled(enabled: boolean): void {
   for (const button of angleButtons) button.disabled = !enabled;
   slider.disabled = !enabled;
+  videoSelect.disabled = !enabled;
 }
 
 function describeSlider(angle: number): void {
@@ -34,8 +37,40 @@ function describeSlider(angle: number): void {
   slider.setAttribute('aria-valuetext', `${angle} degrees`);
 }
 
+/** Rebuilt only when the list changes, so an open dropdown is not closed under the user. */
+let videoListKey = '';
+
+function describeVideo(video: VideoInfo): string {
+  const size = `${video.shownWidth}×${video.shownHeight}`;
+  return `Video ${video.index + 1}: ${size}${video.playing ? ', playing' : ''}`;
+}
+
+function renderVideos(videos: VideoInfo[]): void {
+  const several = videos.length > 1;
+  videoSection.hidden = !several;
+  if (!several) {
+    videoListKey = '';
+    return;
+  }
+  const key = JSON.stringify(videos.map((v) => [v.index, v.shownWidth, v.shownHeight, v.playing]));
+  if (key !== videoListKey) {
+    videoListKey = key;
+    videoSelect.replaceChildren(
+      ...videos.map((video) => {
+        const option = document.createElement('option');
+        option.value = String(video.index);
+        option.textContent = describeVideo(video);
+        return option;
+      }),
+    );
+  }
+  const selected = videos.find((v) => v.selected);
+  if (selected) videoSelect.value = String(selected.index);
+}
+
 function render(state: ContentState): void {
   known = state;
+  renderVideos(state.videos);
   current.textContent = `${Math.round(state.angle * 10) / 10}°`;
   for (const button of angleButtons) {
     button.setAttribute('aria-pressed', String(Number(button.dataset['angle']) === state.angle));
@@ -98,6 +133,18 @@ slider.addEventListener('keydown', (event) => {
   slider.value = String(next);
   describeSlider(next);
   void requestAngle(next, true);
+});
+
+videoSelect.addEventListener('change', async () => {
+  const index = Number(videoSelect.value);
+  const response = await send({ type: 'cm/select', index });
+  if (!response.ok) {
+    show(response.error, true);
+    render(known);
+    return;
+  }
+  render(response.state);
+  show(`Using video ${index + 1}.`);
 });
 
 async function init(): Promise<void> {

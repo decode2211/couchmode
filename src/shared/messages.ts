@@ -5,8 +5,12 @@ import { normalizeAngle } from '../core/angle';
 export interface VideoInfo {
   /** Position in document order. Stable while the page does not add or remove videos. */
   index: number;
+  /** Intrinsic size of the media, 0 until metadata has loaded. */
   width: number;
   height: number;
+  /** Size the video is shown at on the page, in CSS px. */
+  shownWidth: number;
+  shownHeight: number;
   playing: boolean;
   /** True for the video that is (or would be) rotated. */
   selected: boolean;
