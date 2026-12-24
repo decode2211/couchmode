@@ -10,7 +10,9 @@
     <main>
       <header class="top">
         <h1>CouchMode</h1>
-        <span id="current" class="badge" role="img" aria-label="Current angle">0°</span>
+        <span class="badge"
+          ><span class="sr-only">Current angle: </span><span id="current">0°</span></span
+        >
       </header>
       <p class="lead">Turn the video to match how you are lying.</p>
 
@@ -62,8 +64,10 @@
 
       <section id="video-section" class="video" aria-labelledby="video-label" hidden>
         <label id="video-label" class="label" for="video">Video</label>
-        <select id="video"></select>
-        <p class="hint">There is more than one video on this page. Pick the one to rotate.</p>
+        <select id="video" aria-describedby="video-hint"></select>
+        <p id="video-hint" class="hint">
+          There is more than one video on this page. Pick the one to rotate.
+        </p>
       </section>
 
       <p id="status" class="status" role="status"></p>

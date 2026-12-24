@@ -403,3 +403,86 @@ test.describe('popup: video chooser', () => {
     await expect(chooser(extPage)).toBeDisabled();
   });
 });
+
+test.describe('popup: accessibility', () => {
+  test('tab order is buttons, slider, then video chooser, each with a visible focus ring', async ({
+    context,
+    extPage,
+    extensionId,
+  }) => {
+    await openPlayingPage(context, TWO_VIDEOS_PAGE);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+    await expect(chooser(popup)).toBeVisible();
+
+    const focused = () =>
+      popup.evaluate(() => {
+        const el = document.activeElement as HTMLElement;
+        const cs = getComputedStyle(el);
+        return {
+          id: el.id || el.getAttribute('data-angle') || el.tagName,
+          outlineStyle: cs.outlineStyle,
+          outlineWidth: cs.outlineWidth,
+        };
+      });
+
+    const order: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      await popup.keyboard.press('Tab');
+      const f = await focused();
+      order.push(f.id);
+      expect(f.outlineStyle, `focus ring on ${f.id}`).toBe('solid');
+      expect(f.outlineWidth, `focus ring on ${f.id}`).toBe('2px');
+    }
+    expect(order).toEqual(['0', '90', '270', 'angle', 'video']);
+  });
+
+  test('buttons work from the keyboard', async ({ context, extPage, extensionId }) => {
+    const page = await openPlayingPage(context);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+    await angleButton(popup, 90).focus();
+    await popup.keyboard.press('Space');
+    await expect(status(popup)).toHaveText('Rotated to 90°.');
+    expect(await playerAngle(page)).toBe(90);
+
+    await angleButton(popup, 0).focus();
+    await popup.keyboard.press('Enter');
+    await expect(status(popup)).toHaveText('Back to normal.');
+    expect(await playerAngle(page)).toBeNull();
+  });
+
+  test('exposes the pressed state and the current angle to assistive technology', async ({
+    context,
+    extPage,
+    extensionId,
+  }) => {
+    await openPlayingPage(context);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+    await expect(popup.getByRole('button', { name: /^0°/, pressed: true })).toBeVisible();
+
+    await angleButton(popup, 90).click();
+    await expect(
+      popup.getByRole('button', { name: /^90° Lying on right side/, pressed: true }),
+    ).toBeVisible();
+    await expect(popup.getByRole('button', { name: /^0°/, pressed: false })).toBeVisible();
+    // The value is part of the badge's text, with a screen-reader-only prefix.
+    await expect(popup.locator('.badge')).toHaveText('Current angle: 90°');
+  });
+
+  test('describes the slider and the chooser', async ({ context, extPage, extensionId }) => {
+    await openPlayingPage(context, TWO_VIDEOS_PAGE);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+
+    await expect(slider(popup)).toHaveAccessibleDescription(
+      /Snaps to 0°, 90°, 180°, 270° and 360°/,
+    );
+    await slider(popup).fill('87');
+    await expect(slider(popup)).toHaveAttribute('aria-valuetext', '90 degrees');
+
+    await expect(chooser(popup)).toHaveAccessibleDescription(/more than one video/);
+  });
+
+  test('uses a lang attribute and a title', async ({ extPage }) => {
+    await expect(extPage.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(extPage).toHaveTitle('CouchMode');
+  });
+});
