@@ -1,0 +1,20 @@
+# Normalise text files in the repo to LF; Windows checkouts get CRLF.
+* text=auto
+
+*.ts   text
+*.js   text
+*.mjs  text
+*.json text
+*.html text
+*.css  text
+*.md   text
+*.yml  text
+
+# Scripts that must keep LF on every platform
+*.sh text eol=lf
+
+# Binary files
+*.png  binary
+*.webm binary
+*.mp4  binary
+*.zip  binary
