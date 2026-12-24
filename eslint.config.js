@@ -21,6 +21,10 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.browser, chrome: 'readonly' } },
   },
   {
+    files: ['tests/e2e/fixtures/**/*.js'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     files: ['scripts/**/*.mjs', '*.config.{js,ts}'],
     languageOptions: { globals: globals.node },
   },
