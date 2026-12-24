@@ -22,16 +22,28 @@ export function sizesMatch(a: number, b: number): boolean {
 }
 
 /**
+ * An ancestor with no width or no height although the video has some. That
+ * happens when the video inside it is out of flow (position: absolute), as in
+ * YouTube's `.html5-video-container`, which is 835x0 around an 835x626 video.
+ * Its size says nothing about whether it is the player, so it is skipped over
+ * rather than treated as the end of the player.
+ */
+function isCollapsed(ancestor: Box, video: Box): boolean {
+  return (ancestor.width === 0 && video.width > 0) || (ancestor.height === 0 && video.height > 0);
+}
+
+/**
  * Given the video's layout box and its ancestors from nearest to farthest,
  * returns the index of the outermost ancestor to rotate, or -1 to rotate the
- * video element itself. Stops at the first ancestor that is a different size
- * or flagged `stop`.
+ * video element itself. Collapsed wrappers are climbed past (but never chosen).
+ * Stops at the first other ancestor that is a different size or flagged `stop`.
  */
 export function pickContainerIndex(video: Box, ancestors: readonly AncestorInfo[]): number {
   let best = -1;
   for (let i = 0; i < ancestors.length && i < MAX_LEVELS; i++) {
     const a = ancestors[i];
     if (!a || a.stop) break;
+    if (isCollapsed(a, video)) continue;
     if (!sizesMatch(a.width, video.width) || !sizesMatch(a.height, video.height)) break;
     best = i;
   }
