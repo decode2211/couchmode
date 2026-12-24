@@ -2,7 +2,7 @@
 
 A browser extension that rotates the video on screen to match the angle of your head, so your laptop can stay flat while you lie down.
 
-> Status: early development (scaffold only). Rotation is not implemented yet.
+> Status: early development. Basic in-place rotation works from a temporary popup (0°, 90°, 270°). The full popup, fill-window mode, shortcuts and per-site memory are still to come.
 
 ## Install (load unpacked)
 
@@ -25,7 +25,8 @@ Then in Chrome, Edge or Brave:
 npm run typecheck   # tsc --noEmit
 npm run lint        # eslint
 npm run format      # prettier --write
-npm test            # vitest
+npm test            # vitest unit tests
+npm run test:e2e    # builds dist-e2e/ and runs Playwright against a local test page
 npm run build       # builds dist/
 ```
 
