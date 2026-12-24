@@ -1,0 +1,66 @@
+import { chromium, test as base, type BrowserContext, type Page } from '@playwright/test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import type { ContentRequest, ContentResponse } from '../../src/shared/messages';
+
+/** The e2e build (npm run build:e2e): the real extension plus a host permission for 127.0.0.1. */
+const extensionPath = resolve('dist-e2e');
+
+export const TEST_PAGE = 'http://127.0.0.1:4173/test-page.html';
+
+interface Fixtures {
+  context: BrowserContext;
+  /** An extension page (the popup, opened as a tab) used to send messages as the popup would. */
+  extPage: Page;
+}
+
+export const test = base.extend<Fixtures>({
+  // eslint-disable-next-line no-empty-pattern
+  context: async ({}, use) => {
+    const userDataDir = mkdtempSync(join(tmpdir(), 'couchmode-e2e-'));
+    const context = await chromium.launchPersistentContext(userDataDir, {
+      channel: 'chromium', // new headless mode, which supports extensions
+      headless: true,
+      args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
+    });
+    await use(context);
+    await context.close();
+    rmSync(userDataDir, { recursive: true, force: true });
+  },
+
+  extPage: async ({ context }, use) => {
+    let [worker] = context.serviceWorkers();
+    worker ??= await context.waitForEvent('serviceworker');
+    const extensionId = new URL(worker.url()).host;
+    const page = await context.newPage();
+    await page.goto(`chrome-extension://${extensionId}/popup.html`);
+    await use(page);
+  },
+});
+
+export { expect } from '@playwright/test';
+
+/** Opens a page from the local server and waits until its video is really playing. */
+export async function openPlayingPage(context: BrowserContext, url = TEST_PAGE): Promise<Page> {
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.waitForFunction(() => {
+    const v = document.querySelector('video');
+    return !!v && v.readyState >= 2 && !v.paused && v.videoWidth > 0;
+  });
+  return page;
+}
+
+/** Sends a request through the real service worker to the (only) test-server tab. */
+export function sendToTestTab(extPage: Page, request: ContentRequest): Promise<ContentResponse> {
+  return extPage.evaluate(async (req) => {
+    const [tab] = await chrome.tabs.query({ url: 'http://127.0.0.1/*' });
+    if (tab?.id === undefined) throw new Error('test tab not found');
+    return (await chrome.runtime.sendMessage({
+      type: 'cm/forward',
+      tabId: tab.id,
+      request: req,
+    })) as ContentResponse;
+  }, request);
+}
