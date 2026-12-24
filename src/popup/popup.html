@@ -8,14 +8,31 @@
   </head>
   <body>
     <main>
-      <h1>CouchMode</h1>
-      <p class="muted">Rotate the video to match your head.</p>
-      <div class="row" role="group" aria-label="Rotation">
-        <button type="button" data-angle="0">0°</button>
-        <button type="button" data-angle="90">90°</button>
-        <button type="button" data-angle="270">270°</button>
-      </div>
-      <p id="status" class="muted" role="status"></p>
+      <header class="top">
+        <h1>CouchMode</h1>
+        <span id="current" class="badge" role="img" aria-label="Current angle">0°</span>
+      </header>
+      <p class="lead">Turn the video to match how you are lying.</p>
+
+      <section aria-labelledby="rotate-label">
+        <h2 id="rotate-label" class="label">Rotate</h2>
+        <div class="angles" role="group" aria-labelledby="rotate-label">
+          <button type="button" class="angle" data-angle="0" aria-pressed="false">
+            <span class="deg">0°</span>
+            <span class="cap">Upright</span>
+          </button>
+          <button type="button" class="angle" data-angle="90" aria-pressed="false">
+            <span class="deg">90°</span>
+            <span class="cap">Lying on right side</span>
+          </button>
+          <button type="button" class="angle" data-angle="270" aria-pressed="false">
+            <span class="deg">270°</span>
+            <span class="cap">Lying on left side</span>
+          </button>
+        </div>
+      </section>
+
+      <p id="status" class="status" role="status"></p>
     </main>
     <script type="module" src="./popup.ts"></script>
   </body>

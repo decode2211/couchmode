@@ -12,6 +12,7 @@ export const YT_LIKE_PAGE = 'http://127.0.0.1:4173/yt-like.html';
 
 interface Fixtures {
   context: BrowserContext;
+  extensionId: string;
   /** An extension page (the popup, opened as a tab) used to send messages as the popup would. */
   extPage: Page;
 }
@@ -30,10 +31,13 @@ export const test = base.extend<Fixtures>({
     rmSync(userDataDir, { recursive: true, force: true });
   },
 
-  extPage: async ({ context }, use) => {
+  extensionId: async ({ context }, use) => {
     let [worker] = context.serviceWorkers();
     worker ??= await context.waitForEvent('serviceworker');
-    const extensionId = new URL(worker.url()).host;
+    await use(new URL(worker.url()).host);
+  },
+
+  extPage: async ({ context, extensionId }, use) => {
     const page = await context.newPage();
     await page.goto(`chrome-extension://${extensionId}/popup.html`);
     await use(page);
@@ -64,4 +68,31 @@ export function sendToTestTab(extPage: Page, request: ContentRequest): Promise<C
       request: req,
     })) as ContentResponse;
   }, request);
+}
+
+/** The id of the (only) tab showing the local test server, read from an extension page. */
+export function testTabId(extPage: Page): Promise<number> {
+  return extPage.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: 'http://127.0.0.1/*' });
+    if (tab?.id === undefined) throw new Error('test tab not found');
+    return tab.id;
+  });
+}
+
+/**
+ * Opens the popup as a tab, pointed at another tab. A real popup acts on the active
+ * tab; here the popup is itself the active tab, so chrome.tabs.query is replaced (in
+ * the test only) to return the test page's tab instead.
+ */
+export async function openPopupFor(
+  context: BrowserContext,
+  extensionId: string,
+  tabId: number,
+): Promise<Page> {
+  const popup = await context.newPage();
+  await popup.addInitScript((id) => {
+    chrome.tabs.query = () => Promise.resolve([{ id } as chrome.tabs.Tab]);
+  }, tabId);
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  return popup;
 }
