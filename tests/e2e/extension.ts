@@ -10,6 +10,7 @@ const extensionPath = resolve('dist-e2e');
 export const TEST_PAGE = 'http://127.0.0.1:4173/test-page.html';
 export const YT_LIKE_PAGE = 'http://127.0.0.1:4173/yt-like.html';
 export const TWO_VIDEOS_PAGE = 'http://127.0.0.1:4173/two-videos.html';
+export const HOSTILE_PAGE = 'http://127.0.0.1:4173/hostile.html';
 
 interface Fixtures {
   context: BrowserContext;
@@ -96,4 +97,10 @@ export async function openPopupFor(
   }, tabId);
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   return popup;
+}
+
+/** Switches the test tab to in-place mode (the content script defaults to fill window). */
+export async function useInPlace(extPage: Page): Promise<void> {
+  const response = await sendToTestTab(extPage, { type: 'cm/mode', mode: 'inplace' });
+  if (!response.ok) throw new Error(response.error);
 }

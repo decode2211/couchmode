@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>CouchMode test page: hostile ancestors</title>
+    <style>
+      body {
+        margin: 0;
+        background: rgb(51, 51, 85);
+        color: #ddd;
+        font-family: sans-serif;
+      }
+      /* A site header and a sidebar, both position: fixed with a high z-index, outside every
+         wrapper below. If the player were still trapped in a low stacking layer, they would
+         paint over it. */
+      #masthead {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 56px;
+        z-index: 5000;
+        background: rgb(204, 0, 0);
+        color: #fff;
+      }
+      #sidebar {
+        position: fixed;
+        left: 0;
+        top: 120px;
+        width: 200px;
+        height: 200px;
+        z-index: 9999;
+        background: rgb(0, 170, 0);
+      }
+      #sidebar-btn {
+        display: block;
+        width: 160px;
+        height: 60px;
+        margin: 20px;
+      }
+      .spacer {
+        height: 140px;
+      }
+      .filler {
+        height: 2000px;
+      }
+      #player {
+        position: relative;
+        margin: 0 auto;
+      }
+      #player video {
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: #000;
+      }
+      #subs {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 12px;
+        text-align: center;
+        color: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <header id="masthead">MASTHEAD</header>
+    <aside id="sidebar"><button id="sidebar-btn" type="button">Sidebar</button></aside>
+    <div class="spacer"></div>
+
+    <!-- Every wrapper below breaks position: fixed or traps its descendants in a stacking
+         layer. The inline styles are deliberately awkward (odd spacing, !important): restoring
+         them must give back exactly this text. -->
+    <div
+      id="a1"
+      style="filter:grayscale(0.1) !important;  backdrop-filter: blur(0px); margin: 0 auto; width: 900px"
+    >
+      <div id="a2" style="transform: translateZ(0); perspective: 800px; contain: layout paint">
+        <div
+          id="a3"
+          style="position: relative; z-index: 1; opacity: 0.99; isolation: isolate; will-change: transform, opacity; clip-path: inset(0)"
+        >
+          <div id="a4" style="position: sticky; top: 0; container-type: inline-size">
+            <div id="player" style="width:640px ;height:360px !important;  margin: 0 auto">
+              <video id="video" muted playsinline></video>
+              <div id="subs">A subtitle that should turn with the video</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="filler"></div>
+
+    <script>
+      window.__sidebarClicks = 0;
+      window.__playerClicks = 0;
+      document.getElementById('sidebar-btn').addEventListener('click', () => window.__sidebarClicks++);
+      document.getElementById('player').addEventListener('click', () => window.__playerClicks++);
+    </script>
+    <script src="sample-video.js"></script>
+  </body>
+</html>
