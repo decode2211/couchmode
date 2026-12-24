@@ -8,6 +8,7 @@ import {
   test,
   testTabId,
   TWO_VIDEOS_PAGE,
+  useInPlace,
 } from './extension';
 
 const SIZE = { width: 640, height: 360 };
@@ -41,6 +42,7 @@ test.describe('popup: rotation buttons', () => {
     extensionId,
   }) => {
     const page = await openPlayingPage(context);
+    await useInPlace(extPage);
     const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
     await expect(angleButton(popup, 0)).toHaveAttribute('aria-pressed', 'true');
 

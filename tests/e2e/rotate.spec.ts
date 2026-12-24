@@ -1,6 +1,14 @@
 import type { Page } from '@playwright/test';
 import { fitScale } from '../../src/core/fit';
-import { expect, openPlayingPage, sendToTestTab, test, TEST_PAGE, YT_LIKE_PAGE } from './extension';
+import {
+  expect,
+  openPlayingPage,
+  sendToTestTab,
+  test,
+  TEST_PAGE,
+  useInPlace,
+  YT_LIKE_PAGE,
+} from './extension';
 
 /** Reads the rotation of an element (default #player) from its computed transform matrix. */
 async function matrix(page: Page, selector = '#player'): Promise<{ a: number; b: number }> {
@@ -26,6 +34,7 @@ test.describe('rotation', () => {
     extPage,
   }) => {
     const page = await openPlayingPage(context);
+    await useInPlace(extPage);
     const response = await sendToTestTab(extPage, { type: 'cm/apply', angle: 90 });
     expect(response.ok).toBe(true);
 
@@ -37,6 +46,7 @@ test.describe('rotation', () => {
 
   test('270 degrees turns the other way', async ({ context, extPage }) => {
     const page = await openPlayingPage(context);
+    await useInPlace(extPage);
     await sendToTestTab(extPage, { type: 'cm/apply', angle: 270 });
     const { a, b } = await matrix(page);
     expect(a).toBeCloseTo(0, 5);
@@ -45,6 +55,7 @@ test.describe('rotation', () => {
 
   test('changing the angle updates the same container', async ({ context, extPage }) => {
     const page = await openPlayingPage(context);
+    await useInPlace(extPage);
     await sendToTestTab(extPage, { type: 'cm/apply', angle: 90 });
     await sendToTestTab(extPage, { type: 'cm/apply', angle: 180 });
     const { a, b } = await matrix(page);
@@ -206,6 +217,7 @@ test.describe('YouTube-like player (collapsed zero-height video wrapper)', () =>
     extPage,
   }) => {
     const page = await openPlayingPage(context, YT_LIKE_PAGE);
+    await useInPlace(extPage);
     const sizeOf = (sel: string) =>
       page.evaluate((s) => {
         const r = (document.querySelector(s) as HTMLElement).getBoundingClientRect();
