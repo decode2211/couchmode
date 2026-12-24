@@ -1,11 +1,12 @@
 import type { Page } from '@playwright/test';
 import { fitScale } from '../../src/core/fit';
-import { expect, openPlayingPage, sendToTestTab, test, TEST_PAGE } from './extension';
+import { expect, openPlayingPage, sendToTestTab, test, TEST_PAGE, YT_LIKE_PAGE } from './extension';
 
-/** Reads the rotation of #player from its computed transform matrix. */
-async function matrix(page: Page): Promise<{ a: number; b: number }> {
+/** Reads the rotation of an element (default #player) from its computed transform matrix. */
+async function matrix(page: Page, selector = '#player'): Promise<{ a: number; b: number }> {
   const raw = await page.evaluate(
-    () => getComputedStyle(document.getElementById('player') as HTMLElement).transform,
+    (sel) => getComputedStyle(document.querySelector(sel) as HTMLElement).transform,
+    selector,
   );
   const m = /^matrix\(([^)]+)\)$/.exec(raw);
   if (!m?.[1]) throw new Error(`not rotated: ${raw}`);
@@ -157,5 +158,82 @@ test.describe('pages without a video', () => {
     const response = await sendToTestTab(extPage, { type: 'cm/apply', angle: 90 });
     expect(response).toEqual({ ok: false, error: expect.stringContaining('No visible video') });
     expect(await page.evaluate(() => document.documentElement.outerHTML)).toBe(before);
+  });
+});
+
+test.describe('YouTube-like player (collapsed zero-height video wrapper)', () => {
+  test('rotates the whole player, so captions and controls turn with the picture', async ({
+    context,
+    extPage,
+  }) => {
+    const page = await openPlayingPage(context, YT_LIKE_PAGE);
+    const sizeOf = (sel: string) =>
+      page.evaluate((s) => {
+        const r = (document.querySelector(s) as HTMLElement).getBoundingClientRect();
+        return { width: r.width, height: r.height };
+      }, sel);
+    const transformOf = (sel: string) =>
+      page.evaluate(
+        (s) => getComputedStyle(document.querySelector(s) as HTMLElement).transform,
+        sel,
+      );
+
+    // The fixture really has a collapsed wrapper, like YouTube.
+    expect(await sizeOf('.video-container')).toMatchObject({ width: 640, height: 0 });
+
+    const captionsBefore = await sizeOf('#captions');
+    const controlsBefore = await sizeOf('#controls');
+    expect(captionsBefore.width).toBeGreaterThan(captionsBefore.height);
+    expect(controlsBefore.width).toBeGreaterThan(controlsBefore.height);
+
+    const response = await sendToTestTab(extPage, { type: 'cm/apply', angle: 90 });
+    expect(response.ok).toBe(true);
+
+    // Exactly one ancestor of the video turned. It is not the video and not the
+    // collapsed wrapper, and it holds the captions and the controls.
+    const turned = await page.evaluate(() => {
+      const video = document.getElementById('video') as HTMLElement;
+      const rotated: Element[] = [];
+      for (let el: Element | null = video; el && el !== document.body; el = el.parentElement) {
+        if (getComputedStyle(el).transform !== 'none') rotated.push(el);
+      }
+      const el = rotated[0] as HTMLElement | undefined;
+      return {
+        count: rotated.length,
+        isVideo: el === video,
+        isWrapper: !!el?.classList.contains('video-container'),
+        holdsCaptions: !!el?.contains(document.getElementById('captions')),
+        holdsControls: !!el?.contains(document.getElementById('controls')),
+        matrix: el ? getComputedStyle(el).transform : '',
+      };
+    });
+    expect(turned).toMatchObject({
+      count: 1,
+      isVideo: false,
+      isWrapper: false,
+      holdsCaptions: true,
+      holdsControls: true,
+    });
+    const [ma, mb] = (/matrix\(([^)]+)\)/.exec(turned.matrix)?.[1] ?? '').split(',').map(Number);
+    expect(ma).toBeCloseTo(0, 5);
+    expect(mb).toBeCloseTo(fitScale(SIZE, 90, SIZE), 5);
+    expect(await transformOf('#video')).toBe('none');
+    expect(await transformOf('.video-container')).toBe('none');
+
+    // The siblings of the wrapper turned with it.
+    const captionsAfter = await sizeOf('#captions');
+    const controlsAfter = await sizeOf('#controls');
+    expect(captionsAfter.height).toBeGreaterThan(captionsAfter.width);
+    expect(controlsAfter.height).toBeGreaterThan(controlsAfter.width);
+  });
+
+  test('restores the page exactly', async ({ context, extPage }) => {
+    const page = await openPlayingPage(context, YT_LIKE_PAGE);
+    const snapshot = () => page.evaluate(() => document.documentElement.outerHTML);
+    const before = await snapshot();
+    await sendToTestTab(extPage, { type: 'cm/apply', angle: 270 });
+    expect(await snapshot()).not.toBe(before);
+    await sendToTestTab(extPage, { type: 'cm/reset' });
+    expect(await snapshot()).toBe(before);
   });
 });
