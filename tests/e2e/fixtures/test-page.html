@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>CouchMode test page</title>
+    <style>
+      body {
+        margin: 0;
+        background: #222;
+        color: #ddd;
+        font-family: sans-serif;
+      }
+      main {
+        padding: 24px;
+      }
+      #player {
+        position: relative;
+        width: 640px;
+        height: 360px;
+        margin: 0 auto;
+      }
+      #player video {
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: #000;
+      }
+      #subs {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 12px;
+        text-align: center;
+        color: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>CouchMode test page</h1>
+      <!--
+        The inline style is deliberately awkward: odd spacing, mixed priorities and a
+        transform that is !important. Restoring it must give back exactly this text.
+        Add ?bare to remove the style attribute altogether.
+      -->
+      <div
+        id="player"
+        style="width: 640px; height: 360px !important; transform: none !important; margin: 0 auto"
+      >
+        <video id="video" muted playsinline></video>
+        <div id="subs">A subtitle that should turn with the video</div>
+      </div>
+    </main>
+    <script>
+      if (new URLSearchParams(location.search).has('bare')) {
+        document.getElementById('player').removeAttribute('style');
+      }
+
+      // A live canvas stream stands in for a media file: it gives a real playing
+      // <video> with real dimensions (640x360) and no binary fixture to commit.
+      const canvas = document.createElement('canvas');
+      canvas.width = 640;
+      canvas.height = 360;
+      const ctx = canvas.getContext('2d');
+      let frame = 0;
+      setInterval(() => {
+        frame++;
+        ctx.fillStyle = '#103050';
+        ctx.fillRect(0, 0, 640, 360);
+        ctx.fillStyle = '#6ee7c8';
+        ctx.font = 'bold 64px sans-serif';
+        ctx.fillText('TOP', 24, 80);
+        ctx.fillRect((frame * 4) % 600, 300, 40, 40);
+      }, 33);
+      const video = document.getElementById('video');
+      video.srcObject = canvas.captureStream(30);
+      video.play();
+    </script>
+  </body>
+</html>
