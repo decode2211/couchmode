@@ -1,6 +1,11 @@
 import { normalizeAngle } from '../core/angle';
 import { containedSize, fitScale } from '../core/fit';
-import type { ContentState, VideoInfo } from '../shared/messages';
+import {
+  DEFAULT_VIEW_MODE,
+  type ContentState,
+  type VideoInfo,
+  type ViewMode,
+} from '../shared/messages';
 import { findContainer } from './container-finder';
 import { StyleRecorder } from './style-recorder';
 import { collectVideos, describeVideo, pickBestVideo } from './video-picker';
@@ -13,6 +18,7 @@ import { collectVideos, describeVideo, pickBestVideo } from './video-picker';
 export class RotationController {
   private readonly recorder = new StyleRecorder();
   private angle = 0;
+  private mode: ViewMode = DEFAULT_VIEW_MODE;
   private video: HTMLVideoElement | null = null;
   private container: HTMLElement | null = null;
   /** The video the user chose explicitly; wins over automatic picking. */
@@ -54,6 +60,11 @@ export class RotationController {
     this.container = null;
   }
 
+  /** Chooses how the video is shown. Takes effect on the next layout. */
+  setMode(mode: ViewMode): void {
+    this.mode = mode;
+  }
+
   /** Picks which video to rotate by its index in `getState().videos`. */
   selectVideo(index: number): void {
     const video = collectVideos()[index];
@@ -76,7 +87,7 @@ export class RotationController {
         selected: el === current,
       };
     });
-    return { angle: this.angle, active: this.active, videos };
+    return { angle: this.angle, active: this.active, mode: this.mode, videos };
   }
 
   dispose(): void {

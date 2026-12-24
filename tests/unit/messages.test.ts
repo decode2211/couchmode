@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isContentRequest, isForwardRequest, needsContentScript } from '../../src/shared/messages';
+import {
+  DEFAULT_VIEW_MODE,
+  IDLE_STATE,
+  isContentRequest,
+  isForwardRequest,
+  isViewMode,
+  needsContentScript,
+} from '../../src/shared/messages';
 
 describe('needsContentScript', () => {
   it('is false for reset, which is harmless on a page with no script', () => {
@@ -17,6 +24,10 @@ describe('needsContentScript', () => {
     for (const angle of [90, 180, 270, 45, 359.9, -90]) {
       expect(needsContentScript({ type: 'cm/apply', angle })).toBe(true);
     }
+  });
+
+  it('is true for changing the view mode', () => {
+    expect(needsContentScript({ type: 'cm/mode', mode: 'inplace' })).toBe(true);
   });
 
   it('is true for choosing a video', () => {
@@ -56,5 +67,23 @@ describe('message guards', () => {
       false,
     );
     expect(isForwardRequest({ type: 'cm/reset' })).toBe(false);
+  });
+});
+
+describe('view mode', () => {
+  it('knows the two modes and defaults to fill window', () => {
+    expect(isViewMode('fill')).toBe(true);
+    expect(isViewMode('inplace')).toBe(true);
+    expect(isViewMode('window')).toBe(false);
+    expect(isViewMode(undefined)).toBe(false);
+    expect(DEFAULT_VIEW_MODE).toBe('fill');
+    expect(IDLE_STATE.mode).toBe('fill');
+  });
+
+  it('accepts a mode request only with a valid mode', () => {
+    expect(isContentRequest({ type: 'cm/mode', mode: 'fill' })).toBe(true);
+    expect(isContentRequest({ type: 'cm/mode', mode: 'inplace' })).toBe(true);
+    expect(isContentRequest({ type: 'cm/mode', mode: 'nope' })).toBe(false);
+    expect(isContentRequest({ type: 'cm/mode' })).toBe(false);
   });
 });

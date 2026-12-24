@@ -32,6 +32,9 @@ function handle(request: ContentRequest): ContentResponse {
       case 'cm/select':
         controller.selectVideo(request.index);
         break;
+      case 'cm/mode':
+        controller.setMode(request.mode);
+        break;
       case 'cm/state':
         break;
     }

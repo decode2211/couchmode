@@ -16,21 +16,38 @@ export interface VideoInfo {
   selected: boolean;
 }
 
+/**
+ * How a rotated video is shown.
+ *  - fill:    the player fills the window and the rest of the page is blacked out.
+ *  - inplace: the player is rotated inside its own box and the page stays visible.
+ */
+export type ViewMode = 'fill' | 'inplace';
+export const DEFAULT_VIEW_MODE: ViewMode = 'fill';
+
+export const isViewMode = (v: unknown): v is ViewMode => v === 'fill' || v === 'inplace';
+
 export interface ContentState {
   /** Current angle in [0, 360). 0 when nothing is rotated. */
   angle: number;
   active: boolean;
+  mode: ViewMode;
   videos: VideoInfo[];
 }
 
-export const IDLE_STATE: ContentState = { angle: 0, active: false, videos: [] };
+export const IDLE_STATE: ContentState = {
+  angle: 0,
+  active: false,
+  mode: DEFAULT_VIEW_MODE,
+  videos: [],
+};
 
 /** Popup or worker -> content script. */
 export type ContentRequest =
   | { type: 'cm/apply'; angle: number }
   | { type: 'cm/reset' }
   | { type: 'cm/state' }
-  | { type: 'cm/select'; index: number };
+  | { type: 'cm/select'; index: number }
+  | { type: 'cm/mode'; mode: ViewMode };
 
 export type ContentResponse = { ok: true; state: ContentState } | { ok: false; error: string };
 
@@ -56,6 +73,7 @@ export function needsContentScript(request: ContentRequest): boolean {
       return normalizeAngle(request.angle) !== 0;
     case 'cm/state':
     case 'cm/select':
+    case 'cm/mode':
       return true;
   }
 }
@@ -69,6 +87,8 @@ export function isContentRequest(v: unknown): v is ContentRequest {
       return typeof v['angle'] === 'number';
     case 'cm/select':
       return typeof v['index'] === 'number';
+    case 'cm/mode':
+      return isViewMode(v['mode']);
     case 'cm/reset':
     case 'cm/state':
       return true;
