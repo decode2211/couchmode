@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { isContentRequest, isForwardRequest, needsContentScript } from '../../src/shared/messages';
 
 describe('needsContentScript', () => {
-  it('is false for reset and state, which are harmless on a page with no script', () => {
+  it('is false for reset, which is harmless on a page with no script', () => {
     expect(needsContentScript({ type: 'cm/reset' })).toBe(false);
-    expect(needsContentScript({ type: 'cm/state' })).toBe(false);
   });
 
   it('is false for rotating to 0 or 360 degrees, which is a reset', () => {
@@ -22,6 +21,10 @@ describe('needsContentScript', () => {
 
   it('is true for choosing a video', () => {
     expect(needsContentScript({ type: 'cm/select', index: 0 })).toBe(true);
+  });
+
+  it('is true for state, which the popup asks for on open to list the videos', () => {
+    expect(needsContentScript({ type: 'cm/state' })).toBe(true);
   });
 });
 

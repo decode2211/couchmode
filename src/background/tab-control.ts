@@ -20,7 +20,7 @@ async function trySend(
 /**
  * Delivers a request to the tab's content script, injecting it first if it is
  * not there yet. Requests that need no script (see needsContentScript) never
- * inject: with no script there is nothing to reset and nothing to report.
+ * inject: with no script there is nothing to reset.
  */
 export async function sendToTab(tabId: number, request: ContentRequest): Promise<ContentResponse> {
   const first = await trySend(tabId, request);
