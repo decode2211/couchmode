@@ -62,6 +62,21 @@
         </p>
       </section>
 
+      <fieldset class="modes" aria-describedby="mode-hint">
+        <legend class="label">View</legend>
+        <div class="segmented">
+          <label class="seg">
+            <input id="mode-fill" class="sr-only" type="radio" name="mode" value="fill" checked />
+            <span>Fill window</span>
+          </label>
+          <label class="seg">
+            <input id="mode-inplace" class="sr-only" type="radio" name="mode" value="inplace" />
+            <span>In place</span>
+          </label>
+        </div>
+        <p id="mode-hint" class="hint"></p>
+      </fieldset>
+
       <section id="video-section" class="video" aria-labelledby="video-label" hidden>
         <label id="video-label" class="label" for="video">Video</label>
         <select id="video" aria-describedby="video-hint"></select>

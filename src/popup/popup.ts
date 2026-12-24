@@ -1,6 +1,12 @@
 import { normalizeAngle } from '../core/angle';
 import { snapAngle } from '../core/snap';
-import { IDLE_STATE, type ContentState, type VideoInfo } from '../shared/messages';
+import {
+  IDLE_STATE,
+  isViewMode,
+  type ContentState,
+  type VideoInfo,
+  type ViewMode,
+} from '../shared/messages';
 import { send } from './api';
 import { keyboardAngle } from './slider-keys';
 
@@ -14,6 +20,8 @@ const current = byId('current');
 const statusLine = byId('status');
 const slider = byId<HTMLInputElement>('angle');
 const sliderReadout = byId('angle-out');
+const modeHint = byId('mode-hint');
+const modeRadios = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="mode"]'));
 const videoSection = byId('video-section');
 const videoSelect = byId<HTMLSelectElement>('video');
 const angleButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-angle]'));
@@ -30,6 +38,7 @@ function setEnabled(enabled: boolean): void {
   for (const button of angleButtons) button.disabled = !enabled;
   slider.disabled = !enabled;
   videoSelect.disabled = !enabled;
+  for (const radio of modeRadios) radio.disabled = !enabled;
 }
 
 function describeSlider(angle: number): void {
@@ -68,9 +77,21 @@ function renderVideos(videos: VideoInfo[]): void {
   if (selected) videoSelect.value = String(selected.index);
 }
 
+const MODE_NAMES: Record<ViewMode, string> = { fill: 'Fill window', inplace: 'In place' };
+const MODE_HINTS: Record<ViewMode, string> = {
+  fill: 'The player fills the window and the rest of the page is blacked out.',
+  inplace: 'The player turns inside its own box and the rest of the page stays visible.',
+};
+
+function renderMode(mode: ViewMode): void {
+  for (const radio of modeRadios) radio.checked = radio.value === mode;
+  modeHint.textContent = MODE_HINTS[mode];
+}
+
 function render(state: ContentState): void {
   known = state;
   renderVideos(state.videos);
+  renderMode(state.mode);
   current.textContent = `${Math.round(state.angle * 10) / 10}°`;
   for (const button of angleButtons) {
     button.setAttribute('aria-pressed', String(Number(button.dataset['angle']) === state.angle));
@@ -134,6 +155,21 @@ slider.addEventListener('keydown', (event) => {
   describeSlider(next);
   void requestAngle(next, true);
 });
+
+for (const radio of modeRadios) {
+  radio.addEventListener('change', async () => {
+    if (!radio.checked || !isViewMode(radio.value)) return;
+    const mode = radio.value;
+    const response = await send({ type: 'cm/mode', mode });
+    if (!response.ok) {
+      show(response.error, true);
+      render(known);
+      return;
+    }
+    render(response.state);
+    show(`View: ${MODE_NAMES[mode].toLowerCase()}.`);
+  });
+}
 
 videoSelect.addEventListener('change', async () => {
   const index = Number(videoSelect.value);

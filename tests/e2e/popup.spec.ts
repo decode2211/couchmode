@@ -407,7 +407,7 @@ test.describe('popup: video chooser', () => {
 });
 
 test.describe('popup: accessibility', () => {
-  test('tab order is buttons, slider, then video chooser, each with a visible focus ring', async ({
+  test('tab order is buttons, slider, view mode, then video chooser, each with a visible focus ring', async ({
     context,
     extPage,
     extensionId,
@@ -419,7 +419,11 @@ test.describe('popup: accessibility', () => {
     const focused = () =>
       popup.evaluate(() => {
         const el = document.activeElement as HTMLElement;
-        const cs = getComputedStyle(el);
+        // A radio is visually hidden; its visible ring is on the label text beside it.
+        const ringed = el.matches('input[type="radio"]')
+          ? (el.nextElementSibling as HTMLElement)
+          : el;
+        const cs = getComputedStyle(ringed);
         return {
           id: el.id || el.getAttribute('data-angle') || el.tagName,
           outlineStyle: cs.outlineStyle,
@@ -428,14 +432,14 @@ test.describe('popup: accessibility', () => {
       });
 
     const order: string[] = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       await popup.keyboard.press('Tab');
       const f = await focused();
       order.push(f.id);
       expect(f.outlineStyle, `focus ring on ${f.id}`).toBe('solid');
       expect(f.outlineWidth, `focus ring on ${f.id}`).toBe('2px');
     }
-    expect(order).toEqual(['0', '90', '270', 'angle', 'video']);
+    expect(order).toEqual(['0', '90', '270', 'angle', 'mode-fill', 'video']);
   });
 
   test('buttons work from the keyboard', async ({ context, extPage, extensionId }) => {
@@ -486,5 +490,102 @@ test.describe('popup: accessibility', () => {
   test('uses a lang attribute and a title', async ({ extPage }) => {
     await expect(extPage.locator('html')).toHaveAttribute('lang', 'en');
     await expect(extPage).toHaveTitle('CouchMode');
+  });
+});
+
+const modeRadio = (popup: Page, mode: 'fill' | 'inplace') => popup.locator(`#mode-${mode}`);
+const position = (page: Page, selector: string) =>
+  page.evaluate(
+    (sel) => getComputedStyle(document.querySelector(sel) as HTMLElement).position,
+    selector,
+  );
+
+test.describe('popup: view mode', () => {
+  test('defaults to fill window and explains it', async ({ context, extPage, extensionId }) => {
+    await openPlayingPage(context);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+    await expect(modeRadio(popup, 'fill')).toBeChecked();
+    await expect(modeRadio(popup, 'inplace')).not.toBeChecked();
+    await expect(popup.locator('#mode-hint')).toContainText('rest of the page is blacked out');
+    await expect(popup.getByRole('group', { name: 'View' })).toBeVisible();
+    await expect(popup.getByRole('radio', { name: 'Fill window' })).toBeChecked();
+  });
+
+  test('rotating in fill mode fills the window; switching to in place keeps the page', async ({
+    context,
+    extPage,
+    extensionId,
+  }) => {
+    const page = await openPlayingPage(context);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+
+    await angleButton(popup, 90).click();
+    await expect(status(popup)).toHaveText('Rotated to 90°.');
+    expect(await position(page, '#player')).toBe('fixed');
+
+    await popup.getByText('In place', { exact: true }).click();
+    await expect(status(popup)).toHaveText('View: in place.');
+    await expect(modeRadio(popup, 'inplace')).toBeChecked();
+    await expect(popup.locator('#mode-hint')).toContainText('page stays visible');
+    await expect(popup.locator('#current')).toHaveText('90°'); // still rotated
+    expect(await position(page, '#player')).toBe('relative');
+    expect(await playerAngle(page)).toBe(90);
+
+    await popup.getByText('Fill window', { exact: true }).click();
+    await expect(status(popup)).toHaveText('View: fill window.');
+    expect(await position(page, '#player')).toBe('fixed');
+  });
+
+  test('the choice is kept by the page and shown the next time the popup opens', async ({
+    context,
+    extPage,
+    extensionId,
+  }) => {
+    await openPlayingPage(context);
+    const first = await openPopupFor(context, extensionId, await testTabId(extPage));
+    await first.getByText('In place', { exact: true }).click();
+    await expect(status(first)).toHaveText('View: in place.');
+
+    const second = await openPopupFor(context, extensionId, await testTabId(extPage));
+    await expect(modeRadio(second, 'inplace')).toBeChecked();
+    await expect(second.locator('#mode-hint')).toContainText('page stays visible');
+  });
+
+  test('arrow keys move between the two modes and apply them', async ({
+    context,
+    extPage,
+    extensionId,
+  }) => {
+    const page = await openPlayingPage(context);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+    await angleButton(popup, 270).click();
+    await expect(status(popup)).toHaveText('Rotated to 270°.');
+
+    await modeRadio(popup, 'fill').focus();
+    await popup.keyboard.press('ArrowRight');
+    await expect(modeRadio(popup, 'inplace')).toBeChecked();
+    await expect(status(popup)).toHaveText('View: in place.');
+    expect(await position(page, '#player')).toBe('relative');
+  });
+
+  test('goes back to the real mode if the change fails', async ({
+    context,
+    extPage,
+    extensionId,
+  }) => {
+    await openPlayingPage(context);
+    const popup = await openPopupFor(context, extensionId, await testTabId(extPage));
+    await popup.evaluate(() => {
+      chrome.runtime.sendMessage = () =>
+        Promise.reject(new Error('Extension context invalidated.'));
+    });
+    await popup.getByText('In place', { exact: true }).click();
+    await expect(status(popup)).toContainText('reloaded');
+    await expect(modeRadio(popup, 'fill')).toBeChecked();
+  });
+
+  test('is disabled where the extension cannot run', async ({ extPage }) => {
+    await expect(modeRadio(extPage, 'fill')).toBeDisabled();
+    await expect(modeRadio(extPage, 'inplace')).toBeDisabled();
   });
 });
